@@ -75,3 +75,13 @@ involved: this measures native alone.
   loading. Both are the same for the two treatments.
 - This does not rerun #66's envelope. A smaller footprint suggests a smaller
   RAM minimum for H1; it does not prove one.
+
+## Amendment 1 (2026-12-30)
+
+Made after the 1x runs had finished and before any 12x run had produced a
+number. One pass over the 480 queries takes minutes at 12x, so five passes in
+six processes would take hours. At 12x each process times **one** pass after the
+unmeasured warm-up pass. The three fresh processes per treatment, the median
+over them, and every gate stay as they are. The 1x runs keep five passes; they
+were made with the harness of the preregistration commit, which had the number
+fixed at five and did not print it.

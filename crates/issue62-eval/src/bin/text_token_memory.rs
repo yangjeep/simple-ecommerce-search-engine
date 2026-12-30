@@ -6,7 +6,7 @@
 //! one JSON object; `answers_sha256` covers every returned product, variant
 //! and score bit pattern, so equal digests mean equal answers.
 //!
-//! Usage: `text_token_memory <catalog.jsonl> <query.csv>`
+//! Usage: `text_token_memory <catalog.jsonl> <query.csv> <timed passes>`
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -17,7 +17,6 @@ use commerce_core::ir::{compile, CommerceQuery};
 use issue61_eval::{load_dataset, sha256_hex, Dataset};
 
 const K: usize = 10;
-const PASSES: usize = 5;
 
 /// One `kB` field of `/proc/self/status`, in bytes.
 fn status_bytes(field: &str) -> u64 {
@@ -48,10 +47,12 @@ fn percentile(sorted: &[f64], p: f64) -> f64 {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let [_, catalog_path, query_path] = args.as_slice() else {
-        eprintln!("usage: text_token_memory <catalog.jsonl> <query.csv>");
+    let [_, catalog_path, query_path, passes] = args.as_slice() else {
+        eprintln!("usage: text_token_memory <catalog.jsonl> <query.csv> <timed passes>");
         std::process::exit(2);
     };
+    let passes: usize = passes.parse().expect("number of timed passes");
+    assert!(passes > 0, "at least one timed pass");
     let data = load_dataset(Path::new(catalog_path), Dataset::Wands).expect("load catalog");
     let anon_after_load = status_bytes("RssAnon");
 
@@ -87,8 +88,8 @@ fn main() {
     }
 
     // Per query, the median over the passes; then percentiles over queries.
-    let mut times = vec![Vec::with_capacity(PASSES); queries.len()];
-    for _ in 0..PASSES {
+    let mut times = vec![Vec::with_capacity(passes); queries.len()];
+    for _ in 0..passes {
         for (query, times) in queries.iter().zip(&mut times) {
             let started = Instant::now();
             std::hint::black_box(index.execute_ranked(query, &data.catalog, K));
@@ -99,7 +100,7 @@ fn main() {
         .into_iter()
         .map(|mut t| {
             t.sort_by(f64::total_cmp);
-            t[PASSES / 2]
+            t[passes / 2]
         })
         .collect();
     medians.sort_by(f64::total_cmp);
@@ -109,6 +110,7 @@ fn main() {
         serde_json::json!({
             "products": data.catalog.products.len(),
             "queries": queries.len(),
+            "timed_passes": passes,
             "queries_with_residual": with_residual,
             "answers_sha256": sha256_hex(answers.as_bytes()),
             "anon_after_load_bytes": anon_after_load,
