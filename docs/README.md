@@ -20,6 +20,8 @@ If you only want to understand the project, read three files:
 
 [`architecture/`](architecture/) describes the current implementation and component boundaries.
 
+[`../crates/search-server/README.md`](../crates/search-server/README.md) describes the serving stack (`serving-index`, `serving-lexical`, `serving-store`, `search-server`): how to build a catalogue artifact, run the server and call its API. It is separate from `commerce-core`; [`adr/0016-dynamic-schema-serving-stack.md`](adr/0016-dynamic-schema-serving-stack.md) records why and what is open.
+
 [`adr/`](adr/) contains architectural decision records. ADRs are historical decisions: later evidence can supersede them, but they are not rewritten to pretend the project always knew the final answer.
 
 ## Decisions
