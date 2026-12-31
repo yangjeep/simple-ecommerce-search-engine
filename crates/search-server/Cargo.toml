@@ -1,0 +1,23 @@
+[package]
+name = "search-server"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Multi-tenant HTTP search server over prebuilt catalogue artifacts, and the command that builds and publishes them."
+
+[dependencies]
+serving-index = { path = "../serving-index" }
+serving-lexical = { path = "../serving-lexical" }
+serving-store = { path = "../serving-store" }
+roaring = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+axum = { version = "0.7", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "signal", "sync", "time"] }
+# What `axum::serve` is made of, used directly for its time limits.
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio", "server", "service", "http1", "server-graceful"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["io-util"] }

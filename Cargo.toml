@@ -28,6 +28,7 @@ members = [
     "crates/serving-index",
     "crates/serving-lexical",
     "crates/serving-store",
+    "crates/search-server",
 ]
 
 [workspace.package]
