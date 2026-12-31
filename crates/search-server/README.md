@@ -1,6 +1,6 @@
-# Serving stack
+# noes serving stack
 
-A small multi-tenant search service: build a catalogue into a versioned artifact, publish it atomically, serve it over HTTP, replace it without a restart.
+`noes-server` is a small multi-tenant search service: build a catalogue into a versioned artifact, publish it atomically, serve it over HTTP, replace it without a restart.
 
 It is separate from the research engine in `commerce-core`. [ADR 0016](../../docs/adr/0016-dynamic-schema-serving-stack.md) says why, and what is open. Nothing here has been benchmarked.
 
@@ -9,7 +9,7 @@ It is separate from the research engine in `commerce-core`. [ADR 0016](../../doc
 | [`serving-index`](../serving-index/) | Columnar index over a per-tenant schema in one file, read on demand: filters, ranges, disjunctive facets, sorting, stored documents, request deadline. |
 | [`serving-lexical`](../serving-lexical/) | Embedded Tantivy text search: analysis, matching, BM25 ranking, spelling suggestion. |
 | [`serving-store`](../serving-store/) | Checksummed artifacts, a local directory store with a compare-and-swap pointer, a loader that hot-swaps tenants. |
-| `search-server` (this crate) | The HTTP API, rules, limits, and the `search-build` command. |
+| `search-server` (this crate) | The HTTP API, rules and limits: the `noes-server` binary, and the `noes-build` command. |
 
 The module headers of each crate document the file formats and the exact semantics.
 
@@ -31,9 +31,9 @@ cat > products.jsonl <<'EOF'
 {"id": "p3", "title": "Leather sofa", "brand": "Cedar", "color": "brown", "price": 900}
 EOF
 
-cargo run --release -p search-server --bin search-build -- \
+cargo run --release -p search-server --bin noes-build -- \
   --store ./store --tenant shop --schema schema.json --products products.jsonl
-cargo run --release -p search-server --bin search-server -- --store ./store --listen 127.0.0.1:8080
+cargo run --release -p search-server --bin noes-server -- --store ./store --listen 127.0.0.1:8080
 
 curl -s localhost:8080/v1/tenants/shop/search -d '{
   "q": "running shoe",
@@ -44,7 +44,7 @@ curl -s localhost:8080/v1/tenants/shop/search -d '{
 
 The last request returns `p1` only: `p2` has a red variant and an M variant, but no red M variant.
 
-Run `search-build` again with changed products and the server serves the new version within its poll interval (`--poll-ms`, default 2000).
+Run `noes-build` again with changed products and the server serves the new version within its poll interval (`--poll-ms`, default 2000).
 
 ## Schema and products
 
@@ -94,7 +94,7 @@ Errors are `{"error": "..."}`: 400 wrong request, 404 unknown tenant or path, 40
 
 ## Rules
 
-Optional, given to `search-build` with `--rules FILE`; they are part of the artifact.
+Optional, given to `noes-build` with `--rules FILE`; they are part of the artifact.
 
 ```json
 {"synonyms": [["sofa", "couch", "love seat"]],
@@ -128,7 +128,7 @@ All are defaults, set at start as `--name value`.
 <store>/<tenant>/versions/<version>/          manifest.json, index.bin, lexical/, rules.json
 ```
 
-`search-build` builds in a staging directory inside the store, moves it into `versions/` with one rename and then replaces the pointer, only if the pointer still names the version it saw at the start. It keeps the last `--keep` versions (default 3). A server verifies every file against the manifest before it opens a version; a version that fails stays out and the previous one keeps serving. The server needs write access to the store: Tantivy takes a lock file in `lexical/` while it opens.
+`noes-build` builds in a staging directory inside the store, moves it into `versions/` with one rename and then replaces the pointer, only if the pointer still names the version it saw at the start. It keeps the last `--keep` versions (default 3). A server verifies every file against the manifest before it opens a version; a version that fails stays out and the previous one keeps serving. The server needs write access to the store: Tantivy takes a lock file in `lexical/` while it opens.
 
 ## Not included
 

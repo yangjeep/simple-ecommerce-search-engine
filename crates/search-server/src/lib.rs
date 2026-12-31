@@ -1,4 +1,5 @@
-//! A multi-tenant search server over prebuilt catalogue artifacts.
+//! `noes-server`: a multi-tenant search server over prebuilt catalogue
+//! artifacts.
 //!
 //! ```text
 //! GET  /healthz                      200 while the process runs

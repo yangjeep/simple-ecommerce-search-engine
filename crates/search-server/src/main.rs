@@ -1,4 +1,4 @@
-//! `search-server --store DIR [--listen ADDR] [--poll-ms N] [--<limit> N]…`
+//! `noes-server --store DIR [--listen ADDR] [--poll-ms N] [--<limit> N]…`
 //!
 //! Serves every tenant of the store and follows new versions without a
 //! restart. Limits are named as in `search_server::limits::Limits`.
@@ -10,7 +10,7 @@ use search_server::{args, serve, App};
 use serving_store::LocalStore;
 
 const USAGE: &str =
-    "usage: search-server --store DIR [--listen 127.0.0.1:8080] [--poll-ms 2000] [--<limit> N]...";
+    "usage: noes-server --store DIR [--listen 127.0.0.1:8080] [--poll-ms 2000] [--<limit> N]...";
 
 async fn stop_signal() {
     use tokio::signal::unix::{signal, SignalKind};

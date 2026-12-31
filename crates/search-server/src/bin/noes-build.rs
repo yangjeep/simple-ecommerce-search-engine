@@ -1,4 +1,4 @@
-//! `search-build --store DIR --tenant NAME --schema FILE --products FILE
+//! `noes-build --store DIR --tenant NAME --schema FILE --products FILE
 //!  [--rules FILE] [--keep N]`
 //!
 //! Builds a new version of a tenant from a schema (JSON) and products
@@ -14,7 +14,7 @@ use search_server::rules::Rules;
 use serving_index::Schema;
 use serving_store::{artifact, LocalStore};
 
-const USAGE: &str = "usage: search-build --store DIR --tenant NAME --schema FILE --products FILE [--rules FILE] [--keep N]";
+const USAGE: &str = "usage: noes-build --store DIR --tenant NAME --schema FILE --products FILE [--rules FILE] [--keep N]";
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{path}: {e}"))

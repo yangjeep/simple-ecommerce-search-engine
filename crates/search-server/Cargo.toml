@@ -6,6 +6,18 @@ license.workspace = true
 publish.workspace = true
 description = "Multi-tenant HTTP search server over prebuilt catalogue artifacts, and the command that builds and publishes them."
 
+[lib]
+name = "search_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "noes-server"
+path = "src/main.rs"
+
+[[bin]]
+name = "noes-build"
+path = "src/bin/noes-build.rs"
+
 [dependencies]
 serving-index = { path = "../serving-index" }
 serving-lexical = { path = "../serving-lexical" }
