@@ -25,6 +25,7 @@ members = [
     "crates/issue57-eval",
     "crates/issue63-eval",
     "crates/issue65-eval",
+    "crates/serving-index",
 ]
 
 [workspace.package]
