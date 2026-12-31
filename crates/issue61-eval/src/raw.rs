@@ -96,7 +96,7 @@ where
 
 impl RawRecord {
     pub fn cpu_us_per_query(&self) -> Option<f64> {
-        (self.queries > 0).then(|| self.cpu_usage_usec as f64 / self.queries as f64)
+        (self.queries > 0).then_some(self.cpu_usage_usec as f64 / self.queries as f64)
     }
 }
 

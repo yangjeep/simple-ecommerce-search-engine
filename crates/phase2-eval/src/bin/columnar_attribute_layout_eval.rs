@@ -453,19 +453,19 @@ fn main() {
     println!();
     println!("=== Correctness spot-check (first 5 products, columnar vs. Catalog) ===");
     let mut mismatches = 0usize;
-    for i in 0..n.min(5) {
-        let cat_brand = ingested.catalog.products[i].brand.0;
+    for (i, product) in ingested.catalog.products.iter().enumerate().take(5) {
+        let cat_brand = product.brand.0;
         let col_brand = columnar.brand_of(i);
-        let cat_price = ingested.catalog.products[i].variants[0].price.amount_cents;
+        let cat_price = product.variants[0].price.amount_cents;
         let col_price = columnar.price_cents_of(i);
-        let cat_title = ingested.catalog.products[i].title.as_str();
+        let cat_title = product.title.as_str();
         let col_title = columnar.title(i);
-        let cat_desc = match ingested.catalog.products[i].attributes.get("description") {
+        let cat_desc = match product.attributes.get("description") {
             Some(commerce_core::domain::AttributeValue::Text(s)) => s.as_str(),
             _ => "",
         };
         let col_desc = columnar.description(i);
-        let cat_bullets = match ingested.catalog.products[i].attributes.get("bullets") {
+        let cat_bullets = match product.attributes.get("bullets") {
             Some(commerce_core::domain::AttributeValue::Text(s)) => s.as_str(),
             _ => "",
         };
@@ -491,8 +491,7 @@ fn main() {
     // Full-catalog agreement check on brand + price + title length (cheap
     // enough to run over all 1.2M products, not just the spot sample).
     let mut full_mismatches = 0usize;
-    for i in 0..n {
-        let product = &ingested.catalog.products[i];
+    for (i, product) in ingested.catalog.products.iter().enumerate() {
         let cat_brand = product.brand.0;
         let cat_price = product.variants[0].price.amount_cents;
         let cat_title_len = product.title.len();

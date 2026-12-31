@@ -66,7 +66,7 @@ pub struct CandidateAuditRecord {
 impl EquivalenceReport {
     pub fn match_rate(&self) -> Option<f64> {
         let comparable = self.total - self.excluded;
-        (comparable > 0).then(|| self.matched as f64 / comparable as f64)
+        (comparable > 0).then_some(self.matched as f64 / comparable as f64)
     }
 
     pub fn mismatches(&self) -> impl Iterator<Item = &QueryAudit> {
