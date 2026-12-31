@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+#[cfg(test)]
 use std::collections::HashSet;
 
 use roaring::RoaringBitmap;
@@ -85,60 +87,120 @@ fn score_preferences(
 /// unchanged, not merely similar -- proven by
 /// `score_text_relevance_precomputed_matches_live_tokenization_across_randomized_inputs`,
 /// not just argued.
+///
+/// Words are interned (`docs/experiments/TEXT_TOKEN_INTERNING_PROTOCOL.md`):
+/// each distinct word is stored once in `vocabulary`, and a product holds the
+/// numbers of its words. The first version kept two `HashSet<String>` per
+/// product, which allocated every word of every description separately.
 #[derive(Debug, Clone, Default)]
-pub(super) struct PrecomputedTextTokens {
-    title_tokens: HashSet<String>,
-    text_attr_tokens: HashSet<String>,
+pub(super) struct TextTokens {
+    vocabulary: HashMap<Box<str>, u32>,
+    /// Word numbers of all products in catalog order, title words first.
+    /// Each product's title part and text part is sorted and has no
+    /// duplicates.
+    words: Vec<u32>,
+    /// Where each product's two parts end in `words`, in catalog order.
+    ends: Vec<PartEnds>,
 }
 
-pub(super) fn precompute_text_tokens(product: &Product) -> PrecomputedTextTokens {
-    let title_tokens = product
-        .title
-        .to_lowercase()
-        .split_whitespace()
-        .map(str::to_string)
-        .collect();
-    let mut text_attr_tokens = HashSet::new();
-    for value in product.attributes.values() {
-        if let AttributeValue::Text(t) = value {
-            for token in t.to_lowercase().split_whitespace() {
-                text_attr_tokens.insert(token.to_string());
+#[derive(Debug, Clone, Copy)]
+struct PartEnds {
+    title: usize,
+    text: usize,
+}
+
+/// A query's residual tokens as word numbers; `None` for a token that occurs
+/// in no product. Resolved once per query, not once per candidate.
+pub(super) struct ResolvedResidual(Vec<Option<u32>>);
+
+impl TextTokens {
+    /// Append the next product. Products must be added in catalog order: the
+    /// n-th call defines position n of [`TextTokens::score`].
+    pub(super) fn push(&mut self, product: &Product) {
+        let title = self.push_part(std::iter::once(product.title.as_str()));
+        let text = self.push_part(product.attributes.values().filter_map(|value| match value {
+            AttributeValue::Text(t) => Some(t.as_str()),
+            _ => None,
+        }));
+        self.ends.push(PartEnds { title, text });
+    }
+
+    /// Intern the distinct words of `texts` and return where they end.
+    fn push_part<'a>(&mut self, texts: impl Iterator<Item = &'a str>) -> usize {
+        let mut part = Vec::new();
+        for text in texts {
+            for word in text.to_lowercase().split_whitespace() {
+                part.push(self.intern(word));
             }
         }
+        part.sort_unstable();
+        part.dedup();
+        self.words.extend_from_slice(&part);
+        self.words.len()
     }
-    PrecomputedTextTokens {
-        title_tokens,
-        text_attr_tokens,
-    }
-}
 
-fn score_text_relevance_precomputed(
-    residual_lexical: &[String],
-    tokens: &PrecomputedTextTokens,
-) -> f64 {
-    if residual_lexical.is_empty() {
-        return 0.0;
+    fn intern(&mut self, word: &str) -> u32 {
+        if let Some(&number) = self.vocabulary.get(word) {
+            return number;
+        }
+        let number = u32::try_from(self.vocabulary.len()).expect("fewer than 2^32 distinct words");
+        self.vocabulary.insert(word.into(), number);
+        number
     }
-    residual_lexical
-        .iter()
-        .map(|token| {
-            let token = token.to_lowercase();
-            let mut hit = 0.0;
-            if tokens.title_tokens.contains(token.as_str()) {
-                hit += 2.0;
-            }
-            if tokens.text_attr_tokens.contains(token.as_str()) {
-                hit += 1.0;
-            }
-            hit
-        })
-        .sum()
+
+    /// Give back the spare capacity left by growing.
+    pub(super) fn shrink_to_fit(&mut self) {
+        self.vocabulary.shrink_to_fit();
+        self.words.shrink_to_fit();
+        self.ends.shrink_to_fit();
+    }
+
+    pub(super) fn resolve(&self, residual_lexical: &[String]) -> ResolvedResidual {
+        ResolvedResidual(
+            residual_lexical
+                .iter()
+                .map(|token| self.vocabulary.get(token.to_lowercase().as_str()).copied())
+                .collect(),
+        )
+    }
+
+    /// Score of the product at catalog position `position`: 2 for every
+    /// residual token in its title plus 1 for every one in its text
+    /// attributes. A repeated residual token counts each time.
+    fn score(&self, residual: &ResolvedResidual, position: usize) -> f64 {
+        if residual.0.is_empty() {
+            return 0.0;
+        }
+        let start = match position {
+            0 => 0,
+            _ => self.ends[position - 1].text,
+        };
+        let ends = self.ends[position];
+        let title = &self.words[start..ends.title];
+        let text = &self.words[ends.title..ends.text];
+        residual
+            .0
+            .iter()
+            .map(|token| {
+                let mut hit = 0.0;
+                if let Some(word) = token {
+                    if title.binary_search(word).is_ok() {
+                        hit += 2.0;
+                    }
+                    if text.binary_search(word).is_ok() {
+                        hit += 1.0;
+                    }
+                }
+                hit
+            })
+            .sum()
+    }
 }
 
 /// The original, live-tokenization-per-call implementation, kept only as
-/// the independent reference `score_text_relevance_precomputed` is proven
-/// equivalent against -- no longer called by `execute_ranked` itself
-/// (see `PrecomputedTextTokens`'s own doc comment).
+/// the independent reference `TextTokens::score` is proven equivalent
+/// against -- no longer called by `execute_ranked` itself
+/// (see `TextTokens`'s own doc comment).
 #[cfg(test)]
 fn score_text_relevance(residual_lexical: &[String], product: &Product) -> f64 {
     if residual_lexical.is_empty() {
@@ -200,7 +262,7 @@ pub(super) fn execute_ranked(
     // `product_location` lookup below is real, non-free work (a `HashMap`
     // hash + probe per candidate) that only pays for itself when there is
     // a non-empty `residual_lexical` to score against
-    // `product_text_tokens`. A query with no residual lexical at all (the
+    // `text_tokens`. A query with no residual lexical at all (the
     // "no constraints -> everything" case, e.g. WANDS's real
     // "driftwood mirror"/"marble") used to pay *zero* per-candidate cost
     // here (the old, pre-token-cache `score_text_relevance` checked
@@ -209,6 +271,7 @@ pub(super) fn execute_ranked(
     // per-candidate cost instead of one avoidable hashmap lookup each.
     let use_preferences = !query.preferences.is_empty();
     let has_residual_lexical = !query.residual_lexical.is_empty();
+    let residual = index.text_tokens.resolve(&query.residual_lexical);
     let scored: Vec<RankedHit> = index
         .execute(query, catalog)
         .into_iter()
@@ -224,10 +287,7 @@ pub(super) fn execute_ranked(
                     .product_location
                     .get(&product)
                     .expect("execute() only returns ids that exist in this catalog");
-                score_text_relevance_precomputed(
-                    &query.residual_lexical,
-                    &index.product_text_tokens[p_idx],
-                )
+                index.text_tokens.score(&residual, p_idx)
             } else {
                 0.0
             };
@@ -398,13 +458,90 @@ mod tests {
                 .collect();
 
             let expected = score_text_relevance(&residual, &product);
-            let tokens = precompute_text_tokens(&product);
-            let actual = score_text_relevance_precomputed(&residual, &tokens);
+            let mut tokens = TextTokens::default();
+            tokens.push(&product);
+            let actual = tokens.score(&tokens.resolve(&residual), 0);
             assert_eq!(
-                actual, expected,
+                actual.to_bits(),
+                expected.to_bits(),
                 "trial {trial}: precomputed score diverged from live tokenization \
                  (title={title:?}, residual={residual:?})"
             );
+        }
+    }
+
+    /// Many products in one store: words are shared between products and
+    /// between title and text, some products have neither, some words need
+    /// more than ASCII lowercasing, and some query tokens occur nowhere.
+    #[test]
+    fn interned_scores_match_live_tokenization_for_every_product_of_a_shared_store() {
+        use rand::{Rng, SeedableRng};
+        use rand_chacha::ChaCha8Rng;
+
+        let words = [
+            "oak",
+            "Oak",
+            "OAK,",
+            "sofa",
+            "SOFA",
+            "3-seat",
+            "İstanbul",
+            "straße",
+            "STRASSE",
+            "ΟΔΟΣ",
+            "\u{a0}",
+            "½",
+            "bed",
+        ];
+        let separators = [" ", "  ", "\t", "\n", "\u{a0}", "\u{3000}"];
+        let mut rng = ChaCha8Rng::seed_from_u64(66);
+        let mut text = |max: usize| {
+            let mut out = String::new();
+            for _ in 0..rng.gen_range(0..=max) {
+                out.push_str(words[rng.gen_range(0..words.len())]);
+                out.push_str(separators[rng.gen_range(0..separators.len())]);
+            }
+            out
+        };
+        let products: Vec<Product> = (0..300)
+            .map(|i| {
+                let mut attrs = vec![("material", AttributeValue::Enum("oak".to_string()))];
+                if i % 3 != 0 {
+                    attrs.push(("description", AttributeValue::Text(text(12))));
+                }
+                if i % 5 == 0 {
+                    attrs.push(("care", AttributeValue::Text(text(4))));
+                }
+                product_with(&text(5), attrs)
+            })
+            .collect();
+        let mut tokens = TextTokens::default();
+        for product in &products {
+            tokens.push(product);
+        }
+        tokens.shrink_to_fit();
+
+        let queries: [&[&str]; 9] = [
+            &[],
+            &["oak"],
+            &["OAK"],
+            &["oak", "oak"],
+            &["nowhere"],
+            &["nowhere", "sofa", "oak,"],
+            &["i\u{307}stanbul", "İSTANBUL"],
+            &["straße", "strasse"],
+            &["", "½", "οδος", "οδοσ"],
+        ];
+        for query in queries {
+            let residual: Vec<String> = query.iter().map(ToString::to_string).collect();
+            let resolved = tokens.resolve(&residual);
+            for (position, product) in products.iter().enumerate() {
+                assert_eq!(
+                    tokens.score(&resolved, position).to_bits(),
+                    score_text_relevance(&residual, product).to_bits(),
+                    "product {position}, residual {residual:?}"
+                );
+            }
         }
     }
 
