@@ -1,4 +1,6 @@
-# Commerce-Native Search
+# noes
+
+**Commerce-native search, without Elasticsearch.** The repository was called `simple-ecommerce-search-engine` until 2026-12-31; older records keep that name.
 
 A research prototype asking one core question:
 
@@ -95,9 +97,9 @@ The boundary is deliberate: **models propose; deterministic code decides what ma
 
 ## What is being tested now
 
-The active work is **[Issue #55](https://github.com/yangjeep/simple-ecommerce-search-engine/issues/55)**, an architecture-falsification loop (PR #56): close semantic-promotion-lifecycle, comparator-fairness, and documentation gaps found while running the loop, then recover public datasets previously degraded by network restrictions. **[Issue #57](https://github.com/yangjeep/simple-ecommerce-search-engine/issues/57)** is the stage gate immediately after: one frozen, full-matrix end-to-end benchmark (native vs. Solr vs. Elasticsearch vs. Havenask) across every recovered dataset, deciding among strong-architecture / narrow-specialization / control-plane-only / thesis-fails outcomes.
+The active work is **[Issue #55](https://github.com/yangjeep/noes/issues/55)**, an architecture-falsification loop (PR #56): close semantic-promotion-lifecycle, comparator-fairness, and documentation gaps found while running the loop, then recover public datasets previously degraded by network restrictions. **[Issue #57](https://github.com/yangjeep/noes/issues/57)** is the stage gate immediately after: one frozen, full-matrix end-to-end benchmark (native vs. Solr vs. Elasticsearch vs. Havenask) across every recovered dataset, deciding among strong-architecture / narrow-specialization / control-plane-only / thesis-fails outcomes.
 
-**[Issue #47](https://github.com/yangjeep/simple-ecommerce-search-engine/issues/47)** (adaptive semantic consensus / proposal-model capability-cost frontier) is **closed**: both phases concluded REVISE — the adaptive controller missed its own call-reduction target, and a cheap-model escalation cascade consumed *more* tokens than the strong-model baseline it was meant to replace. No architecture GO resulted. **[Issue #51](https://github.com/yangjeep/simple-ecommerce-search-engine/issues/51)** keeps the remaining typed-ambiguity serving question independent, as a backlog item.
+**[Issue #47](https://github.com/yangjeep/noes/issues/47)** (adaptive semantic consensus / proposal-model capability-cost frontier) is **closed**: both phases concluded REVISE — the adaptive controller missed its own call-reduction target, and a cheap-model escalation cascade consumed *more* tokens than the strong-model baseline it was meant to replace. No architecture GO resulted. **[Issue #51](https://github.com/yangjeep/noes/issues/51)** keeps the remaining typed-ambiguity serving question independent, as a backlog item.
 
 ## Repository map
 

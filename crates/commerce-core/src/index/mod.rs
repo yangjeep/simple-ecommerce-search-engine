@@ -106,7 +106,7 @@ pub struct CatalogIndex {
     // array position `product_location` maps a `ProductId` to (one entry
     // per product, not per variant -- title/Text attributes are
     // `Product`-level fields, shared by every variant of that product).
-    product_text_tokens: Vec<rank::PrecomputedTextTokens>,
+    text_tokens: rank::TextTokens,
 }
 
 /// Issue #63: a query's candidate set with the match-all case kept logical.
@@ -215,8 +215,7 @@ impl CatalogIndex {
 
         for (p_idx, product) in catalog.products.iter().enumerate() {
             idx.product_location.insert(product.id, p_idx);
-            idx.product_text_tokens
-                .push(rank::precompute_text_tokens(product));
+            idx.text_tokens.push(product);
             for (v_idx, variant) in product.variants.iter().enumerate() {
                 let ord = idx.ordinals.len() as Ordinal;
                 idx.ordinals.push((product.id, variant.id));
@@ -268,6 +267,7 @@ impl CatalogIndex {
             }
         }
 
+        idx.text_tokens.shrink_to_fit();
         for values in numeric_raw.values_mut() {
             values.sort_by(|a, b| a.0.total_cmp(&b.0));
         }
