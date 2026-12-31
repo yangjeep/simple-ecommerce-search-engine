@@ -104,6 +104,7 @@ The active work is **[Issue #55](https://github.com/yangjeep/noes/issues/55)**, 
 ## Repository map
 
 - [`crates/commerce-core/`](crates/commerce-core/) — the actual engine/domain code.
+- [`crates/search-server/`](crates/search-server/) — a separate, unbenchmarked multi-tenant serving stack (`serving-index`, `serving-lexical`, `serving-store`, `search-server`); see its README and ADR 0016.
 - [`docs/README.md`](docs/README.md) — documentation map; start here for anything deeper than this page.
 - [`docs/architecture/`](docs/architecture/) — current implementation and component boundaries.
 - [`docs/decisions/`](docs/decisions/) — terminal/interim research decisions, chronologically preserved.

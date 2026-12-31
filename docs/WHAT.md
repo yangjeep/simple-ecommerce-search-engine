@@ -48,6 +48,10 @@ Model-assisted work is outside the query hot path. Existing control-plane and Is
 
 Issue #45's canonicalizer remains experimental evidence, not a production online-learning service.
 
+## Serving stack
+
+`crates/serving-index`, `serving-lexical`, `serving-store` and `search-server` are a small multi-tenant search service: catalogue artifacts built from a schema and product lines, published atomically, served over an HTTP JSON API and replaced without a restart. It is independent of `commerce-core`, has no query understanding or planner, and has not been benchmarked. See `crates/search-server/README.md` and ADR 0016. The statement above still holds for the research engine: nothing in `commerce-core` is a deployable service.
+
 ## Evaluation infrastructure
 
 Everything named `*-eval` is research infrastructure, not production dependency surface. These crates own dataset adapters, benchmark binaries, relevance judgments, Solr/Tantivy/Elasticsearch/OpenSearch comparison harnesses, synthetic catalogs and adversarial fixtures.
